@@ -1,0 +1,146 @@
+name: CLI CI
+on: push
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup build dependencies
+        uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+        with:
+          packages: libusb-1.0-0-dev gcc-aarch64-linux-gnu clang lld cmake libxml2-dev qemu-user gcc-mingw-w64-x86-64 gcc-mingw-w64-x86-64-posix
+
+      - name: Install wine (best-effort, for the Windows smoke test only)
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y wine64
+
+      - name: Setup rcodesign
+        uses: taiki-e/cache-cargo-install-action@v3
+        with:
+          tool: apple-codesign
+
+      - name: Cache osxcross
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/osxcross
+          key: osxcross-12.3
+
+      - name: Setup osxcross
+        run: bash fetch-macos-sdk.sh
+
+      - name: Build
+        env:
+          APPLE_P12_B64: ${{ secrets.APPLE_P12_B64 }}
+          APPLE_P12_PW_TXT: ${{ secrets.APPLE_P12_PW }}
+          API_KEY: ${{ secrets.APP_STORE_API_KEY }}
+        run: |
+          chmod +x build-releases.sh
+          if [ -n "$APPLE_P12_B64" ]; then
+            echo "$APPLE_P12_B64" | base64 --decode > /tmp/key.p12
+            export APPLE_P12="/tmp/key.p12"
+          fi
+          if [ -n "$APPLE_P12_PW_TXT" ]; then
+            echo "$APPLE_P12_PW_TXT" > /tmp/p12pw
+            export APPLE_P12_PW="/tmp/p12pw"
+          fi
+          if [ -n "$API_KEY" ]; then
+            echo "$API_KEY" > /tmp/app_store_key.json
+            export APPLE_NOTARY_KEY="/tmp/app_store_key.json"
+          fi
+          ./build-releases.sh
+
+      - name: Verify Linux x86_64 build
+        run: ./releases/omnircm-cli-linux-x86_64 --about
+
+      - name: Verify Linux aarch64 build
+        run: qemu-aarch64 -L /usr/aarch64-linux-gnu ./releases/omnircm-cli-linux-aarch64 --about
+
+      - name: Verify FreeBSD x86_64 build
+        uses: vmactions/freebsd-vm@v1
+        continue-on-error: true
+        with:
+          usesh: true
+          run: |
+            chmod +x ./releases/omnircm-cli-freebsd-x86_64
+            ./releases/omnircm-cli-freebsd-x86_64 --about
+
+      - name: Verify Windows x86_64 build (under Wine)
+        continue-on-error: true
+        run: |
+          WINE_BIN="$(command -v wine || command -v wine64 || true)"
+          if [ -z "$WINE_BIN" ]; then
+            echo "wine not available, skipping this extra smoke test"
+            echo "(the .exe was still built and already smoke-tested internally"
+            echo " by build-releases.sh itself if wine was present at that point)"
+            exit 0
+          fi
+          WINEDEBUG=-all "$WINE_BIN" ./releases/omnircm-cli-windows-x86_64.exe --about
+
+      - name: Upload Linux x86_64 artifact
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: Linux x86_64
+          path: ./releases/omnircm-cli-linux-x86_64
+          archive: false
+
+      - name: Upload Linux aarch64 artifact
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: Linux aarch64
+          path: ./releases/omnircm-cli-linux-aarch64
+          archive: false
+
+      - name: Upload Linux universal artifact
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: Linux universal
+          path: ./releases/omnircm-cli-linux-universal
+          archive: false
+
+      - name: Upload macOS universal artifact
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: macOS universal
+          path: ./releases/omnircm-cli-osx-universal
+          archive: false
+
+      - name: Upload FreeBSD x86_64 artifact
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: FreeBSD x86_64
+          path: ./releases/omnircm-cli-freebsd-x86_64
+          archive: false
+
+      - name: Upload FreeBSD aarch64 artifact
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: FreeBSD aarch64
+          path: ./releases/omnircm-cli-freebsd-aarch64
+          archive: false
+
+      - name: Upload FreeBSD universal artifact
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: FreeBSD universal
+          path: ./releases/omnircm-cli-freebsd-universal
+          archive: false
+
+      - name: Upload Windows x86_64 artifact
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: Windows x86_64
+          path: ./releases/omnircm-cli-windows-x86_64.exe
+          archive: false

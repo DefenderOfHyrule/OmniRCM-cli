@@ -1,0 +1,2 @@
+SUBSYSTEM=="usb", ATTR{idVendor}=="0955", ATTR{idProduct}=="7321", \
+    MODE="0660", GROUP="plugdev", TAG+="uaccess"

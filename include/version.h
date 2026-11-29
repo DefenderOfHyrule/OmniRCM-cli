@@ -1,0 +1,21 @@
+#ifndef OMNIRCM_CLI_VERSION_H
+#define OMNIRCM_CLI_VERSION_H
+
+#define OMNIRCM_CLI_NAME        "OmniRCM-cli"
+
+#ifndef OMNIRCM_CLI_VER_MAJOR
+#define OMNIRCM_CLI_VER_MAJOR   1
+#endif
+#ifndef OMNIRCM_CLI_VER_MINOR
+#define OMNIRCM_CLI_VER_MINOR   0
+#endif
+#ifndef OMNIRCM_CLI_VER_MICRO
+#define OMNIRCM_CLI_VER_MICRO   0
+#endif
+#ifndef OMNIRCM_CLI_VER_STR
+#define OMNIRCM_CLI_VER_STR     "1.0.0"
+#endif
+
+#define OMNIRCM_CLI_DEFAULT_UPDATE_REPO  ""
+
+#endif
